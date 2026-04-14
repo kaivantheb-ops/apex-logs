@@ -1,0 +1,34 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-zinc-950 text-zinc-100 antialiased;
+    font-feature-settings: 'cv11', 'ss01', 'ss03';
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Hide html5-qrcode's default chrome so it fits the dark aesthetic */
+  #qr-reader__dashboard_section_csr button {
+    @apply bg-zinc-800 text-zinc-100 rounded-lg px-3 py-1.5 text-sm border-0 !important;
+  }
+  #qr-reader__scan_region {
+    @apply bg-black !important;
+  }
+  #qr-reader video {
+    @apply rounded-2xl;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
