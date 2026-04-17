@@ -433,6 +433,8 @@ export default function App() {
   const [savingGoals, setSavingGoals] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [entryMode, setEntryMode] = useState('ai'); // 'ai' | 'manual'
+  const [manualDraft, setManualDraft] = useState({ name: '', calories: '', protein: '', carbs: '', fats: '' });
 
   const recognitionRef = useRef(null);
   const inputRef = useRef(null);
@@ -622,6 +624,22 @@ export default function App() {
     }
   };
 
+  // ---------- Manual entry flow (custom macros) ----------
+  const handleManualEntry = () => {
+    const { name, calories, protein, carbs, fats } = manualDraft;
+    if (!name.trim()) { flash('warn', 'Enter a food name'); return; }
+    if (!calories && !protein) { flash('warn', 'Enter at least calories or protein'); return; }
+    setPendingFood({
+      name: name.trim(),
+      calories: Math.round(+calories || 0),
+      protein: +(+protein || 0).toFixed(1),
+      carbs: +(+carbs || 0).toFixed(1),
+      fats: +(+fats || 0).toFixed(1),
+      source: 'manual',
+    });
+    setManualDraft({ name: '', calories: '', protein: '', carbs: '', fats: '' });
+  };
+
   // ---------- Voice exercise flow ----------
   const startListening = () => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -753,45 +771,119 @@ export default function App() {
             <Button className="flex-1" onClick={() => setScannerOpen(true)}>Scan barcode</Button>
           </div>
 
-          <div className="space-y-2 relative">
-            <label className="text-xs text-zinc-500">Describe a meal or search saved foods</label>
-            <textarea
-              ref={inputRef}
-              value={manualText}
-              onChange={(e) => { setManualText(e.target.value); setShowSuggestions(true); }}
-              onFocus={() => setShowSuggestions(true)}
-              onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-              placeholder='e.g. "cup of granola" or "2 eggs and toast"'
-              rows={2}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-emerald-500/50 resize-none"
-            />
-
-            {/* Suggestion dropdown from saved foods */}
-            {showSuggestions && suggestions.length > 0 && (
-              <div className="absolute z-30 left-0 right-0 top-[calc(100%-4px)] bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl overflow-hidden">
-                {suggestions.map((s) => (
-                  <button
-                    key={s.id}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => selectSavedFood(s)}
-                    className="w-full text-left px-3 py-2.5 hover:bg-zinc-800 transition-colors border-b border-zinc-800 last:border-0"
-                  >
-                    <p className="text-sm text-zinc-100 truncate">{s.name}</p>
-                    <p className="text-[11px] text-zinc-500 tabular-nums">
-                      {fmt(s.calories)} kcal · P {fmt(s.protein)} · C {fmt(s.carbs)} · F {fmt(s.fats)}
-                    </p>
-                  </button>
-                ))}
-                <div className="px-3 py-1.5 bg-zinc-950/50">
-                  <p className="text-[10px] text-zinc-600 text-center">Tap to log instantly from library</p>
-                </div>
-              </div>
-            )}
-
-            <Button variant="ghost" className="w-full" onClick={handleManualParse} disabled={parsingManual || !manualText.trim()}>
-              {parsingManual ? <Spinner /> : 'Parse & preview'}
-            </Button>
+          {/* Tab toggle: AI parse vs Manual entry */}
+          <div className="flex rounded-xl bg-zinc-950 border border-zinc-800 p-0.5 mb-3">
+            {[
+              ['ai', 'AI parse'],
+              ['manual', 'Manual entry'],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setEntryMode(key)}
+                className={cn(
+                  'flex-1 text-xs font-medium py-2 rounded-lg transition-all',
+                  entryMode === key
+                    ? 'bg-zinc-800 text-zinc-100 shadow-sm'
+                    : 'text-zinc-500 hover:text-zinc-300'
+                )}
+              >
+                {label}
+              </button>
+            ))}
           </div>
+
+          {/* AI parse mode */}
+          {entryMode === 'ai' && (
+            <div className="space-y-2 relative">
+              <label className="text-xs text-zinc-500">Describe a meal or search saved foods</label>
+              <textarea
+                ref={inputRef}
+                value={manualText}
+                onChange={(e) => { setManualText(e.target.value); setShowSuggestions(true); }}
+                onFocus={() => setShowSuggestions(true)}
+                onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                placeholder='e.g. "cup of granola" or "2 eggs and toast"'
+                rows={2}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-emerald-500/50 resize-none"
+              />
+
+              {/* Suggestion dropdown from saved foods */}
+              {showSuggestions && suggestions.length > 0 && (
+                <div className="absolute z-30 left-0 right-0 top-[calc(100%-4px)] bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl overflow-hidden">
+                  {suggestions.map((s) => (
+                    <button
+                      key={s.id}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => selectSavedFood(s)}
+                      className="w-full text-left px-3 py-2.5 hover:bg-zinc-800 transition-colors border-b border-zinc-800 last:border-0"
+                    >
+                      <p className="text-sm text-zinc-100 truncate">{s.name}</p>
+                      <p className="text-[11px] text-zinc-500 tabular-nums">
+                        {fmt(s.calories)} kcal · P {fmt(s.protein)} · C {fmt(s.carbs)} · F {fmt(s.fats)}
+                      </p>
+                    </button>
+                  ))}
+                  <div className="px-3 py-1.5 bg-zinc-950/50">
+                    <p className="text-[10px] text-zinc-600 text-center">Tap to log instantly from library</p>
+                  </div>
+                </div>
+              )}
+
+              <Button variant="ghost" className="w-full" onClick={handleManualParse} disabled={parsingManual || !manualText.trim()}>
+                {parsingManual ? <Spinner /> : 'Parse & preview'}
+              </Button>
+            </div>
+          )}
+
+          {/* Manual entry mode */}
+          {entryMode === 'manual' && (
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[10px] uppercase tracking-wider text-zinc-500 mb-1">Food name</label>
+                <input
+                  type="text"
+                  value={manualDraft.name}
+                  onChange={(e) => setManualDraft((d) => ({ ...d, name: e.target.value }))}
+                  placeholder='e.g. "Cup of Granola"'
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-emerald-500/50"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <NumericInput
+                  label="Calories"
+                  value={manualDraft.calories}
+                  onChange={(v) => setManualDraft((d) => ({ ...d, calories: v }))}
+                  unit="kcal"
+                />
+                <NumericInput
+                  label="Protein"
+                  value={manualDraft.protein}
+                  onChange={(v) => setManualDraft((d) => ({ ...d, protein: v }))}
+                  unit="g"
+                />
+                <NumericInput
+                  label="Carbs"
+                  value={manualDraft.carbs}
+                  onChange={(v) => setManualDraft((d) => ({ ...d, carbs: v }))}
+                  unit="g"
+                />
+                <NumericInput
+                  label="Fats"
+                  value={manualDraft.fats}
+                  onChange={(v) => setManualDraft((d) => ({ ...d, fats: v }))}
+                  unit="g"
+                />
+              </div>
+              <Button
+                variant="ghost"
+                className="w-full"
+                onClick={handleManualEntry}
+                disabled={!manualDraft.name.trim()}
+              >
+                Preview & log
+              </Button>
+            </div>
+          )}
         </Card>
 
         {/* -------- Exercise card -------- */}
